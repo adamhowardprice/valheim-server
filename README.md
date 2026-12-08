@@ -22,6 +22,7 @@ This repo is the record of how the server was built, so it can be rebuilt on a n
 | `scripts/install-map-proxy.sh` | Puts the map online over HTTPS with Caddy |
 | `scripts/install-backup.sh` | Installs the nightly world backup |
 | `scripts/harden-ssh.sh` | Turns off SSH password login, leaving key login only |
+| `scripts/harden-basics.sh` | Adds fail2ban, a default-deny firewall and automatic security updates |
 | `scripts/update-server.sh` | Updates the server after a Valheim patch |
 | `scripts/pull-backups.sh` | Copies backups from the VPS to your Mac (run on the Mac) |
 | `scripts/lib.sh` | Shared paths and helpers used by the scripts |
@@ -61,6 +62,7 @@ On a new x86-64 Ubuntu 24.04 VPS, as root:
 
    ```bash
    bash scripts/harden-ssh.sh
+   bash scripts/harden-basics.sh
    ```
 
 4. Add the rest, one step at a time, joining from the Xbox after each:
@@ -71,11 +73,13 @@ On a new x86-64 Ubuntu 24.04 VPS, as root:
    bash scripts/install-valheimone.sh
    ```
 
-5. Point the DNS A record for `lunastan.playermap.cloud` at the new VPS, wait for it to resolve, then:
+5. Point the DNS A records for `lunastan.playermap.cloud` and `playermap.cloud` at the new VPS, wait for them to resolve, then:
 
    ```bash
-   bash scripts/install-map-proxy.sh lunastan.playermap.cloud
+   bash scripts/install-map-proxy.sh lunastan.playermap.cloud playermap.cloud
    ```
+
+   The optional second hostname is redirected to the first. It needs its own A record.
 
 ## Day to day
 
@@ -111,6 +115,8 @@ The join code can change on any restart. The server does not update itself.
 
 Ports: UDP 2456 to 2458 for the game, TCP 80 and 443 for the map. The map itself listens on `127.0.0.1:8790` only.
 
+The firewall (`ufw`) denies all other incoming traffic except SSH. fail2ban bans an address for an hour after 5 failed SSH logins in 10 minutes. A second game server needs its own ports opened in `ufw`.
+
 ## ValheimOne settings
 
 `install-valheimone.sh` changes these from the plugin's defaults. Everything else, including every gameplay module, stays off.
@@ -143,6 +149,6 @@ The scripts generate new tokens on a fresh machine, so a rebuild changes the map
 ## Not captured here
 
 - **The world.** It lives on the VPS and in the nightly backups. Run `scripts/pull-backups.sh` on the Mac to keep copies off the VPS.
-- **DNS.** The A record for `lunastan.playermap.cloud` is set in Hostinger's panel.
+- **DNS.** The A records for `lunastan.playermap.cloud` and the bare `playermap.cloud` are set in Hostinger's panel. The bare domain redirects to the map.
 - **The domain.** `playermap.cloud` was free for its first year. Check the renewal price before it renews.
 - **TowerWatch.** The mod has its own repo. It was built for Valheim 1.0.21 and needs a rebuild before it goes on this server.
