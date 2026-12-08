@@ -1,0 +1,12 @@
+# Secrets and live config stay on the VPS.
+*.env
+valheimone.cfg
+Caddyfile
+secrets/
+
+# World data and downloads
+*.zip
+*.tar.gz
+worlds_local/
+
+.DS_Store

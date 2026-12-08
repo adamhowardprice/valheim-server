@@ -1,0 +1,8 @@
+{{MAP_HOST}} {
+    reverse_proxy 127.0.0.1:8790 {
+        # The map only answers requests addressed to the address it is bound to.
+        header_up Host 127.0.0.1:8790
+        # Proves to ValheimOne that the request came through this proxy.
+        header_up X-Relay-Key {{RELAY_KEY}}
+    }
+}
