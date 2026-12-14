@@ -19,7 +19,8 @@ This repo is the record of how the server was built, so it can be rebuilt on a n
 | `scripts/setup-server.sh` | Installs the vanilla server with crossplay and imports the world |
 | `scripts/install-bepinex.sh` | Adds the BepInEx mod loader |
 | `scripts/install-valheimone.sh` | Adds the ValheimOne live map and applies its settings |
-| `scripts/install-map-proxy.sh` | Puts the map online over HTTPS with Caddy |
+| `scripts/install-map-proxy.sh` | Puts the map online over HTTPS with Caddy, behind a login |
+| `scripts/map-login.sh` | Adds, removes and changes map logins (email and password) |
 | `scripts/install-backup.sh` | Installs the nightly world backup |
 | `scripts/install-drive-upload.sh` | Makes the VPS upload each backup to Google Drive |
 | `scripts/harden-ssh.sh` | Turns off SSH password login, leaving key login only |
@@ -81,7 +82,7 @@ On a new x86-64 Ubuntu 24.04 VPS, as root:
    bash scripts/install-map-proxy.sh lunastan.playermap.cloud playermap.cloud
    ```
 
-   The optional second hostname is redirected to the first. It needs its own A record.
+   The optional second hostname is redirected to the first. It needs its own A record. On the first run it asks for your email and a password for the map's admin login.
 
 ## Day to day
 
@@ -128,6 +129,32 @@ After `scripts/install-drive-upload.sh` is set up, the VPS uploads each backup t
 - **Limit.** Someone with root on the VPS could still delete the Drive copies, and could skip the trash. The daily pull to the Mac is the copy they cannot delete.
 - **Failures.** If an upload fails, the backup stays on the VPS. Check with `journalctl -t valheim-backup --no-pager | tail -n 20`. A missed archive is not retried by itself; upload it with `rclone copy /var/backups/valheim "valheim-drive:Valheim Backups"`.
 
+## Map logins
+
+`https://lunastan.playermap.cloud` asks for a username and password. The username is an email address. After the login, Caddy hands the map its token, so nobody has to type or bookmark a token link.
+
+| Login | Password | Map view |
+|---|---|---|
+| Admin (`add-admin`) | Its own, typed on the VPS | Admin view (access token): stats, join code, world seed |
+| Friend (`add`) | The game server password to start with | Same as the share link |
+
+Run these as root on the VPS:
+
+```bash
+bash scripts/map-login.sh add-admin you@example.com
+bash scripts/map-login.sh add friend1@example.com friend2@example.com
+bash scripts/map-login.sh password friend1@example.com   # asks for a new one
+bash scripts/map-login.sh remove friend1@example.com
+bash scripts/map-login.sh list
+```
+
+- Only bcrypt hashes are stored, in `/etc/caddy/map-logins`. The list of emails stays on the VPS, not in this repo.
+- Each change renders the Caddyfile again, checks it, keeps the old one as `/etc/caddy/Caddyfile.bak` and reloads Caddy. The game server keeps running.
+- A friend's password is a copy of the server password at the time they were added. Changing the server password later does not change it; run `password` for them.
+- People cannot change their own password; you change it for them with `password`.
+- Caddy does not limit password guesses, so use a long admin password. Anyone with a login can read their token in the page source.
+- `?token=` links work as before, without a login.
+
 ## ValheimOne settings
 
 `install-valheimone.sh` changes these from the plugin's defaults. Everything else, including every gameplay module, stays off.
@@ -153,7 +180,8 @@ None of these are in this repo. They exist only on the VPS.
 |---|---|
 | Server password | `/etc/valheim.env` |
 | Map tokens (`AccessToken`, `ShareToken`, `RelayKey`) | `/home/valheim/server/BepInEx/config/valheimone.cfg` |
-| Relay key, rendered | `/etc/caddy/Caddyfile` |
+| Relay key and tokens, rendered | `/etc/caddy/Caddyfile` |
+| Map login hashes | `/etc/caddy/map-logins` |
 | Google client secret and Drive token | `/root/.config/rclone/rclone.conf` |
 
 The scripts generate new tokens on a fresh machine, so a rebuild changes the map links. To revoke a link, change its token in `valheimone.cfg` and restart the server.

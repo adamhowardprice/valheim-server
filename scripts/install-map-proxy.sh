@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Puts the ValheimOne map online over HTTPS with Caddy.
+# Puts the ValheimOne map online over HTTPS with Caddy, behind a login
+# (see scripts/map-login.sh).
 # Run as root on the VPS:  bash scripts/install-map-proxy.sh lunastan.playermap.cloud
 #
 # An optional second hostname is redirected to the first, for example:
@@ -30,34 +31,21 @@ if [ ! -f "$VALHEIMONE_CFG" ]; then
     exit 1
 fi
 
-relay_key="$(cfg_get "$VALHEIMONE_CFG" LiveMap RelayKey)"
-if [ -z "$relay_key" ]; then
-    echo "RelayKey is empty in $VALHEIMONE_CFG. Run scripts/install-valheimone.sh first." >&2
-    exit 1
-fi
-
 export DEBIAN_FRONTEND=noninteractive
 apt-get install -y caddy
-CADDYFILE="${CADDYFILE:-/etc/caddy/Caddyfile}"
 
-# The rendered Caddyfile contains the relay key, so it is readable by root and caddy only.
-umask 027
-sed -e "s|{{MAP_HOST}}|$MAP_HOST|g" -e "s|{{RELAY_KEY}}|$relay_key|g" \
-    "$REPO_DIR/files/Caddyfile.template" > "$CADDYFILE"
-if [ -n "$REDIRECT_FROM" ]; then
-    # A temporary redirect that keeps the path and the ?token= part of the address.
-    cat >> "$CADDYFILE" <<EOF
+# Saved so scripts/map-login.sh can render the Caddyfile again later.
+printf 'MAP_HOST=%q\nREDIRECT_FROM=%q\n' "$MAP_HOST" "$REDIRECT_FROM" > "$MAP_PROXY_CONF"
 
-$REDIRECT_FROM {
-    redir https://$MAP_HOST{uri}
-}
-EOF
+# The map sits behind a login. The first run asks for the admin login.
+if ! grep -q '^admin ' "$MAP_LOGINS" 2>/dev/null; then
+    read -r -p "Email for your admin login to the map: " admin_email
+    MAP_PROXY_CONF=/nonexistent bash "$REPO_DIR/scripts/map-login.sh" add-admin "$admin_email"
 fi
-umask 022
-chown root:caddy "$CADDYFILE"
-chmod 640 "$CADDYFILE"
+
+render_caddyfile
 systemctl enable caddy
-systemctl restart caddy
+systemctl reload-or-restart caddy
 
 # Adds the web ports only if ufw is already on. It does not turn ufw on.
 if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
@@ -69,8 +57,9 @@ cat <<EOF
 Caddy is serving https://$MAP_HOST
 
   Certificate:  journalctl -u caddy --no-pager | grep -iE "certificate obtained|error" | tail -n 5
-  Friends link: https://$MAP_HOST/?token=SHARE_TOKEN
-  Admin link:   https://$MAP_HOST/?token=ACCESS_TOKEN
+  Log in at:    https://$MAP_HOST  (admins get the admin view, friends the share view)
+  Logins:       bash scripts/map-login.sh list   (add, add-admin, password, remove)
+  Share link:   https://$MAP_HOST/?token=SHARE_TOKEN  (still works, no login)
 
 Read the tokens with:
   grep -E "^(ShareToken|AccessToken) " $VALHEIMONE_CFG

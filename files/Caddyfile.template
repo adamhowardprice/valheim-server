@@ -1,8 +1,38 @@
+# Rendered by render_caddyfile in scripts/lib.sh. Do not edit /etc/caddy/Caddyfile
+# by hand: scripts/map-login.sh and scripts/install-map-proxy.sh rewrite it.
 {{MAP_HOST}} {
-    reverse_proxy 127.0.0.1:8790 {
-        # The map only answers requests addressed to the address it is bound to.
-        header_up Host 127.0.0.1:8790
-        # Proves to ValheimOne that the request came through this proxy.
-        header_up X-Relay-Key {{RELAY_KEY}}
-    }
+	# Visitors without a ?token= link get a username and password prompt.
+	# The two paths below are fetched by the map page without a token, so
+	# leaving them out keeps share-link visitors from seeing the prompt.
+	@login {
+		not query token=*
+		not path /api/catalog /assets/images/*
+	}
+	handle @login {
+		basicauth {
+{{LOGINS}}
+		}
+		# After the login, Caddy hands the map a token so nobody types one.
+		# Admins get the access token (full view), everyone else the share token.
+		map {http.auth.user.id} {livemap_token} {
+{{ADMIN_TOKENS}}
+			default {{SHARE_TOKEN}}
+		}
+		reverse_proxy 127.0.0.1:8790 {
+			# The map only answers requests addressed to the address it is bound to.
+			header_up Host 127.0.0.1:8790
+			# Proves to ValheimOne that the request came through this proxy.
+			header_up X-Relay-Key {{RELAY_KEY}}
+			header_up X-LiveMap-Token {livemap_token}
+			# The map does not need the login, so it is not passed on.
+			header_up -Authorization
+		}
+	}
+	# ?token= links (the friends' share link and the admin link) work as before.
+	handle {
+		reverse_proxy 127.0.0.1:8790 {
+			header_up Host 127.0.0.1:8790
+			header_up X-Relay-Key {{RELAY_KEY}}
+		}
+	}
 }
