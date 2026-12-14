@@ -136,7 +136,7 @@ After `scripts/install-drive-upload.sh` is set up, the VPS uploads each backup t
 | Login | Password | Map view |
 |---|---|---|
 | Admin (`add-admin`) | Its own, typed on the VPS | Admin view (access token): stats, join code, world seed |
-| Friend (`add`) | The game server password to start with | Same as the share link |
+| Friend (`add`) | Set by `map-login.sh` | Same as the share link |
 
 Run these as root on the VPS:
 
@@ -150,7 +150,6 @@ bash scripts/map-login.sh list
 
 - Only bcrypt hashes are stored, in `/etc/caddy/map-logins`. The list of emails stays on the VPS, not in this repo.
 - Each change renders the Caddyfile again, checks it, keeps the old one as `/etc/caddy/Caddyfile.bak` and reloads Caddy. The game server keeps running.
-- A friend's password is a copy of the server password at the time they were added. Changing the server password later does not change it; run `password` for them.
 - People cannot change their own password; you change it for them with `password`.
 - Caddy does not limit password guesses, so use a long admin password. Anyone with a login can read their token in the page source.
 - `?token=` links work as before, without a login.
