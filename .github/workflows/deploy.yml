@@ -1,0 +1,44 @@
+# Deploys main to the VPS after every merge.
+#
+# The runner only knocks on the door: the SSH key it holds is locked on the VPS
+# to one command, valheim-deploy, which pulls this commit from GitHub and
+# applies the safe parts. See scripts/install-deploy.sh for the setup.
+#
+# This repo is public and so are these logs, so the VPS prints only a short
+# summary here. Details are in `journalctl -t valheim-deploy` on the VPS.
+name: Deploy to VPS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - name: Run valheim-deploy on the VPS
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          if [ -z "$SSH_KEY" ] || [ -z "$KNOWN_HOSTS" ] || [ -z "$HOST" ]; then
+            echo "::error::Set DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS and DEPLOY_HOST in the production environment. See scripts/install-deploy.sh."
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key)
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -q -i ~/.ssh/deploy_key \
+              -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes \
+              "root@$HOST" "$GITHUB_SHA"

@@ -24,6 +24,8 @@ This repo is the record of how the server was built, so it can be rebuilt on a n
 | `scripts/install-drive-upload.sh` | Makes the VPS upload each backup to Google Drive |
 | `scripts/harden-ssh.sh` | Turns off SSH password login, leaving key login only |
 | `scripts/harden-basics.sh` | Adds fail2ban, a default-deny firewall and automatic security updates |
+| `scripts/install-deploy.sh` | Sets up automatic deploys from GitHub after each merge |
+| `scripts/deploy.sh` | The deploy itself, run on the VPS as `valheim-deploy` |
 | `scripts/update-server.sh` | Updates the server after a Valheim patch |
 | `scripts/pull-backups.sh` | Copies backups from the VPS to your Mac (run on the Mac) |
 | `scripts/install-mac-backup-pull.sh` | Makes the Mac run `pull-backups.sh` every day (run on the Mac) |
@@ -101,6 +103,16 @@ Run these on the VPS as root.
 Use `systemctl is-active` and not `systemctl status` when pasting output anywhere. `status` prints the server's command line, which includes the server password.
 
 The join code can change on any restart. The server does not update itself.
+
+## Automatic deploys
+
+After `scripts/install-deploy.sh` is set up, every merge to `main` runs the `Deploy to VPS` GitHub Action. It connects to the VPS with a key that can only run `valheim-deploy`, which:
+
+1. Fetches `main` from GitHub into `/root/valheim-server` and checks out the merged commit. Local edits there are stashed, not lost.
+2. Applies what is safe to apply unattended, only when its files changed: the backup job and the map's Caddyfile (Caddy reloads; the game server keeps running).
+3. Lists any other changed install script, to run by hand. It never stops the game server, installs packages or asks questions.
+
+The Action log is public, so it shows only a short summary. Details: `journalctl -t valheim-deploy`. To run a deploy by hand on the VPS: `valheim-deploy`.
 
 ## Layout on the VPS
 
