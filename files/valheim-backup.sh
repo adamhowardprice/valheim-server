@@ -14,6 +14,10 @@
 #
 # The archive has the same layout as before (worlds_local/...), so the restore
 # steps in the README are unchanged.
+#
+# If scripts/install-drive-upload.sh has been run, the archive is also uploaded
+# to Google Drive. Exit status: 0 all done, 1 no backup was made, 3 the backup
+# was made here but the upload to Drive failed.
 set -euo pipefail
 
 SAVE_DIR="${SAVE_DIR:-/home/valheim/data}"
@@ -25,6 +29,9 @@ RETRY_WAIT="${RETRY_WAIT:-20}"
 # A save writes many files. Waiting before the second check catches a save that
 # was between two files while the copy was made.
 SETTLE_WAIT="${SETTLE_WAIT:-10}"
+DRIVE_REMOTE="${DRIVE_REMOTE:-valheim-drive}"
+DRIVE_FOLDER="${DRIVE_FOLDER:-Valheim Backups}"
+DRIVE_KEEP_DAYS="${DRIVE_KEEP_DAYS:-60}"
 
 src="$SAVE_DIR/worlds_local"
 
@@ -82,3 +89,31 @@ find "$DEST" -name "$WORLD_NAME-*.tar.gz" -mtime +"$KEEP_DAYS" -delete
 find "$DEST" -name ".$WORLD_NAME-*.partial" -mmin +60 -delete
 
 echo "Backed up to $DEST/$name"
+
+# --- Google Drive ----------------------------------------------------------
+drive_failed() {
+    echo "$1 The backup on this server is fine: $DEST/$name" >&2
+    logger -t valheim-backup -- "$1 The backup on this server is fine: $DEST/$name" || true
+    exit 3
+}
+
+if ! command -v rclone >/dev/null 2>&1; then
+    echo "Google Drive upload is not set up (no rclone). Skipped."
+    exit 0
+fi
+remotes="$(rclone listremotes)" || drive_failed "Could not read the rclone config, so nothing was uploaded to Google Drive."
+if ! grep -qx -- "$DRIVE_REMOTE:" <<<"$remotes"; then
+    echo "Google Drive upload is not set up (no rclone remote $DRIVE_REMOTE). Skipped."
+    exit 0
+fi
+
+rclone copy "$DEST/$name" "$DRIVE_REMOTE:$DRIVE_FOLDER" \
+    || drive_failed "The upload to Google Drive failed."
+echo "Uploaded to $DRIVE_REMOTE:$DRIVE_FOLDER/$name"
+
+# Only reached after a good upload, so old copies are kept while uploads fail.
+# rclone moves deleted Drive files to Drive's trash by default, where they can be
+# recovered for 30 days.
+rclone delete --min-age "${DRIVE_KEEP_DAYS}d" --include "$WORLD_NAME-*.tar.gz" \
+    "$DRIVE_REMOTE:$DRIVE_FOLDER" \
+    || drive_failed "The upload to Google Drive worked, but removing old copies there failed."

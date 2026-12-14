@@ -16,4 +16,6 @@ It copies the last saved world without stopping the server, so nobody is kicked.
 
 The archives stay on this VPS. To copy them to your Mac every day, run this on the Mac:
   bash scripts/install-mac-backup-pull.sh
+To also upload each one to Google Drive, run this here:
+  bash scripts/install-drive-upload.sh
 EOF

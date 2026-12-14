@@ -9,7 +9,15 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 require_root
 
 if [ -x /usr/local/bin/valheim-backup.sh ]; then
-    /usr/local/bin/valheim-backup.sh
+    status=0
+    /usr/local/bin/valheim-backup.sh || status=$?
+    # 3 means the backup was made but not uploaded to Google Drive. That is no
+    # reason to hold up the update. Any other failure means there is no backup.
+    if [ "$status" -eq 3 ]; then
+        echo "WARNING: the backup was not fully synced to Google Drive. Updating anyway." >&2
+    elif [ "$status" -ne 0 ]; then
+        exit "$status"
+    fi
 fi
 
 # If the download fails, the server is started again on the build it had.

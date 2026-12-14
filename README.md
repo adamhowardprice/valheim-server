@@ -21,6 +21,7 @@ This repo is the record of how the server was built, so it can be rebuilt on a n
 | `scripts/install-valheimone.sh` | Adds the ValheimOne live map and applies its settings |
 | `scripts/install-map-proxy.sh` | Puts the map online over HTTPS with Caddy |
 | `scripts/install-backup.sh` | Installs the nightly world backup |
+| `scripts/install-drive-upload.sh` | Makes the VPS upload each backup to Google Drive |
 | `scripts/harden-ssh.sh` | Turns off SSH password login, leaving key login only |
 | `scripts/harden-basics.sh` | Adds fail2ban, a default-deny firewall and automatic security updates |
 | `scripts/update-server.sh` | Updates the server after a Valheim patch |
@@ -118,6 +119,15 @@ Ports: UDP 2456 to 2458 for the game, TCP 80 and 443 for the map. The map itself
 
 The firewall (`ufw`) denies all other incoming traffic except SSH. fail2ban bans an address for an hour after 5 failed SSH logins in 10 minutes. A second game server needs its own ports opened in `ufw`.
 
+## Backups in Google Drive
+
+After `scripts/install-drive-upload.sh` is set up, the VPS uploads each backup to `Valheim Backups` in Google Drive as soon as it is made. The Mac does not need to be on. The setup needs your own Google client ID and a one-time sign-in on the Mac; the comments at the top of the script give the steps.
+
+- **Retention.** Drive keeps 60 days. Older copies go to Drive's trash, where they can be recovered for 30 days.
+- **Access.** The sign-in is limited to `drive.file`, so the VPS can only see files that rclone created, not the rest of your Drive.
+- **Limit.** Someone with root on the VPS could still delete the Drive copies, and could skip the trash. The daily pull to the Mac is the copy they cannot delete.
+- **Failures.** If an upload fails, the backup stays on the VPS. Check with `journalctl -t valheim-backup --no-pager | tail -n 20`. A missed archive is not retried by itself; upload it with `rclone copy /var/backups/valheim "valheim-drive:Valheim Backups"`.
+
 ## ValheimOne settings
 
 `install-valheimone.sh` changes these from the plugin's defaults. Everything else, including every gameplay module, stays off.
@@ -144,6 +154,7 @@ None of these are in this repo. They exist only on the VPS.
 | Server password | `/etc/valheim.env` |
 | Map tokens (`AccessToken`, `ShareToken`, `RelayKey`) | `/home/valheim/server/BepInEx/config/valheimone.cfg` |
 | Relay key, rendered | `/etc/caddy/Caddyfile` |
+| Google client secret and Drive token | `/root/.config/rclone/rclone.conf` |
 
 The scripts generate new tokens on a fresh machine, so a rebuild changes the map links. To revoke a link, change its token in `valheimone.cfg` and restart the server.
 
