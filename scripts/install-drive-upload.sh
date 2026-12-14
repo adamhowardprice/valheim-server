@@ -8,15 +8,15 @@
 # Do these two steps first. They need a browser, which the VPS does not have.
 #
 # 1. Make your own Google client ID (free, once). rclone's built-in one is being
-#    retired during 2026. Full steps:
-#    https://rclone.org/drive/#making-your-own-client-id
-#      - In https://console.developers.google.com create a project and enable the
-#        "Google Drive API".
-#      - Set up the consent screen with the audience "External". Under "Data
-#        Access" add only this scope:  https://www.googleapis.com/auth/drive.file
-#      - Create an OAuth client of type "Desktop app". Note its ID and secret.
-#      - Under "Audience", click "PUBLISH APP". While the app is in "Testing",
-#        Google ends the sign-in after 7 days and uploads stop.
+#    retired during 2026. Use Google's "Personal" mode: it needs no domain, no
+#    branding or verification, and its sign-in does not expire after 7 days.
+#      - Signed in as the Google account whose Drive you want to use, open
+#        https://console.cloud.google.com/auth/overview/personal
+#      - Let it create a new project (an existing "External" one cannot be
+#        switched to Personal). Choose the application type "Desktop app".
+#      - Copy the client ID and secret. The secret is shown only once.
+#      - In that same project, enable the "Google Drive API":
+#        https://console.cloud.google.com/apis/library/drive.googleapis.com
 #
 # 2. On your Mac, sign in and get a token:
 #      brew install rclone
