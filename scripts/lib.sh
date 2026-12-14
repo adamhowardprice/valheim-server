@@ -75,3 +75,74 @@ cfg_get() {
             sub(/^[^=]*= ?/, ""); print; exit
         }' "$file"
 }
+
+# --- Map login (Caddy) -------------------------------------------------------
+CADDYFILE="${CADDYFILE:-/etc/caddy/Caddyfile}"
+# Who may log in to the map. One "ROLE EMAIL BCRYPT_HASH" line per person,
+# ROLE is admin or friend. Managed by scripts/map-login.sh.
+MAP_LOGINS="${MAP_LOGINS:-/etc/caddy/map-logins}"
+# MAP_HOST and REDIRECT_FROM, saved by install-map-proxy.sh so map-login.sh
+# can render the Caddyfile again without asking.
+MAP_PROXY_CONF="${MAP_PROXY_CONF:-/etc/caddy/map-proxy.conf}"
+
+# render_caddyfile
+# Writes $CADDYFILE from files/Caddyfile.template, the map tokens and
+# $MAP_LOGINS, checks it with caddy, and keeps the previous file as
+# $CADDYFILE.bak. It does not reload Caddy.
+render_caddyfile() {
+    local MAP_HOST="" REDIRECT_FROM="" relay access share tmp
+    # shellcheck disable=SC1090
+    source "$MAP_PROXY_CONF"
+    relay="$(cfg_get "$VALHEIMONE_CFG" LiveMap RelayKey)"
+    access="$(cfg_get "$VALHEIMONE_CFG" LiveMap AccessToken)"
+    share="$(cfg_get "$VALHEIMONE_CFG" LiveMap ShareToken)"
+    if [ -z "$relay" ] || [ -z "$access" ] || [ -z "$share" ]; then
+        echo "A map token is empty in $VALHEIMONE_CFG. Run scripts/install-valheimone.sh first." >&2
+        return 1
+    fi
+    if ! grep -q . "$MAP_LOGINS" 2>/dev/null; then
+        echo "No map logins yet. Add one with: bash scripts/map-login.sh add-admin EMAIL" >&2
+        return 1
+    fi
+
+    # The file holds the tokens and password hashes: root and caddy only.
+    tmp="$(umask 027; mktemp "$CADDYFILE.new.XXXXXX")"
+    # Values go through the environment, not the command line, so they never
+    # show in the process list.
+    MAP_HOST="$MAP_HOST" RELAY_KEY="$relay" ACCESS_TOKEN="$access" SHARE_TOKEN="$share" \
+    awk -v logins="$MAP_LOGINS" '
+        function fill(line) {
+            gsub(/\{\{MAP_HOST\}\}/, ENVIRON["MAP_HOST"], line)
+            # Tokens are hex, so they are safe as gsub replacements.
+            gsub(/\{\{RELAY_KEY\}\}/, ENVIRON["RELAY_KEY"], line)
+            gsub(/\{\{SHARE_TOKEN\}\}/, ENVIRON["SHARE_TOKEN"], line)
+            return line
+        }
+        BEGIN {
+            while ((getline l < logins) > 0) {
+                split(l, f, " ")
+                if (f[2] == "") continue
+                users = users "\t\t\t" f[2] " " f[3] "\n"
+                if (f[1] == "admin") admins = admins "\t\t\t" f[2] " " ENVIRON["ACCESS_TOKEN"] "\n"
+            }
+        }
+        $0 ~ /^[ \t]*\{\{LOGINS\}\}[ \t]*$/       { printf "%s", users; next }
+        $0 ~ /^[ \t]*\{\{ADMIN_TOKENS\}\}[ \t]*$/ { printf "%s", admins; next }
+        { print fill($0) }
+    ' "$REPO_DIR/files/Caddyfile.template" > "$tmp"
+    if [ -n "$REDIRECT_FROM" ]; then
+        # A temporary redirect that keeps the path and the ?token= part of the address.
+        printf '\n%s {\n\tredir https://%s{uri}\n}\n' "$REDIRECT_FROM" "$MAP_HOST" >> "$tmp"
+    fi
+    chown root:caddy "$tmp"
+    chmod 640 "$tmp"
+    if ! caddy validate --adapter caddyfile --config "$tmp" >/dev/null 2>"$tmp.err"; then
+        echo "The new Caddyfile did not pass caddy validate; $CADDYFILE is unchanged:" >&2
+        tail -n 5 "$tmp.err" >&2
+        rm -f "$tmp" "$tmp.err"
+        return 1
+    fi
+    rm -f "$tmp.err"
+    [ -f "$CADDYFILE" ] && cp -p "$CADDYFILE" "$CADDYFILE.bak"
+    mv "$tmp" "$CADDYFILE"
+}
