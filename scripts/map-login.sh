@@ -69,6 +69,8 @@ install_logins() {
 role_of() { awk -v e="$1" '$2 == e { print $1 }' "$MAP_LOGINS"; }
 
 apply() {
+    # install-map-proxy.sh renders the Caddyfile itself after adding the first login.
+    [ "${MAP_LOGIN_NO_APPLY:-}" = 1 ] && return
     if [ ! -f "$MAP_PROXY_CONF" ]; then
         echo "Saved. The map proxy is not set up yet; scripts/install-map-proxy.sh will use these logins."
         return
