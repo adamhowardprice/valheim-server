@@ -25,6 +25,7 @@ This repo is the record of how the server was built, so it can be rebuilt on a n
 | `scripts/harden-basics.sh` | Adds fail2ban, a default-deny firewall and automatic security updates |
 | `scripts/update-server.sh` | Updates the server after a Valheim patch |
 | `scripts/pull-backups.sh` | Copies backups from the VPS to your Mac (run on the Mac) |
+| `scripts/install-mac-backup-pull.sh` | Makes the Mac run `pull-backups.sh` every day (run on the Mac) |
 | `scripts/lib.sh` | Shared paths and helpers used by the scripts |
 | `files/` | Files the scripts install: backup job, systemd drop-in, Caddyfile template |
 | `docs/mods-guide.md` | How to build, install and choose server-side mods |
@@ -148,7 +149,7 @@ The scripts generate new tokens on a fresh machine, so a rebuild changes the map
 
 ## Not captured here
 
-- **The world.** It lives on the VPS and in the nightly backups. Run `scripts/pull-backups.sh` on the Mac to keep copies off the VPS.
+- **The world.** It lives on the VPS and in the nightly backups. The backup copies the last save without stopping the server, so it is up to 30 minutes old. Run `scripts/install-mac-backup-pull.sh` on the Mac once, and the Mac copies the backups off the VPS every day.
 - **DNS.** The A records for `lunastan.playermap.cloud` and the bare `playermap.cloud` are set in Hostinger's panel. The bare domain redirects to the map.
 - **The domain.** `playermap.cloud` was free for its first year. Check the renewal price before it renews.
 - **TowerWatch.** The mod has its own repo. It was built for Valheim 1.0.21 and needs a rebuild before it goes on this server.

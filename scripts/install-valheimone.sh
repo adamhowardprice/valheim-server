@@ -15,7 +15,21 @@ if [ ! -d "$SERVER_DIR/BepInEx/core" ]; then
     exit 1
 fi
 
-systemctl stop valheim
+# If any step below fails, the server is started again. If this server's settings
+# were never applied (a first install, or a retry after one that failed), the
+# plugin is disabled first, so the map never runs on the plugin's default settings.
+had_config=0
+[ -f "$VALHEIMONE_CFG" ] && [ ! -f "$PLUGINS_DIR/ValheimOne.dll.disabled" ] && had_config=1
+settings_applied=0
+on_failure() {
+    if [ "$had_config" -eq 0 ] && [ "$settings_applied" -eq 0 ] \
+            && [ -f "$PLUGINS_DIR/ValheimOne.dll" ]; then
+        mv "$PLUGINS_DIR/ValheimOne.dll" "$PLUGINS_DIR/ValheimOne.dll.disabled"
+        echo "ValheimOne was disabled (renamed to ValheimOne.dll.disabled) because its settings were not applied." >&2
+        echo "Fix the problem above and run this script again." >&2
+    fi
+}
+stop_server_until_exit
 
 tmp="$(mktemp -d)"
 curl -fsSL -o "$tmp/valheimone.zip" \
@@ -63,7 +77,12 @@ for key in AccessToken RelayKey ShareToken; do
     fi
 done
 
+settings_applied=1
+
+# The config holds the map tokens, so only the game server's user can read it.
 chown "$VH_USER:$VH_USER" "$VALHEIMONE_CFG"
+chmod 600 "$VALHEIMONE_CFG"
+rm -f "$PLUGINS_DIR/ValheimOne.dll.disabled"
 systemctl start valheim
 
 cat <<EOF

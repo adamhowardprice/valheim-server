@@ -11,7 +11,10 @@ require_root
 
 BEPINEX_VERSION="${BEPINEX_VERSION:-5.4.2360}"
 
-systemctl stop valheim
+# If any step below fails, the server is started again as it was. The BepInEx
+# switch (the systemd drop-in) is installed last, so a failure before it leaves
+# the server vanilla.
+stop_server_until_exit
 
 tmp="$(mktemp -d)"
 curl -fsSL -o "$tmp/bepinex.zip" \

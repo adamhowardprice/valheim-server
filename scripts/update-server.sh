@@ -12,7 +12,8 @@ if [ -x /usr/local/bin/valheim-backup.sh ]; then
     /usr/local/bin/valheim-backup.sh
 fi
 
-systemctl stop valheim
+# If the download fails, the server is started again on the build it had.
+stop_server_until_exit
 sudo -u "$VH_USER" "$STEAMCMD_DIR/steamcmd.sh" \
     +force_install_dir "$SERVER_DIR" +login anonymous +app_update 896660 +quit
 systemctl start valheim

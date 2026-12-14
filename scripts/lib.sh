@@ -18,6 +18,31 @@ require_root() {
     fi
 }
 
+# stop_server_until_exit
+# Stops the game server and makes sure it is running again when the script
+# exits, whether the script finished or failed part way. Without this, a failed
+# download or config edit after "systemctl stop" would leave the server off.
+# A script can define on_failure() to undo a half-done step before the restart.
+stop_server_until_exit() {
+    trap '_restart_server_on_exit $?' EXIT
+    systemctl stop valheim
+}
+
+_restart_server_on_exit() {
+    local status="$1"
+    if [ "$status" -ne 0 ]; then
+        echo "The script failed (exit status $status)." >&2
+        if declare -F on_failure >/dev/null; then
+            on_failure || true
+        fi
+    fi
+    if ! systemctl is-active --quiet valheim; then
+        echo "Starting valheim again." >&2
+        systemctl start valheim \
+            || echo "valheim did not start. Check: journalctl -u valheim --no-pager -n 50" >&2
+    fi
+}
+
 # cfg_set FILE SECTION KEY VALUE
 # Sets "KEY = VALUE" inside [SECTION] of a BepInEx config file. Many sections
 # share key names such as "Enabled", so the edit is limited to one section.
