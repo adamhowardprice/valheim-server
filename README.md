@@ -110,7 +110,7 @@ The join code can change on any restart. The server does not update itself.
 After `scripts/install-deploy.sh` is set up, every merge to `main` runs the `Deploy to VPS` GitHub Action. It connects to the VPS with a key that can only run `valheim-deploy`, which:
 
 1. Fetches `main` from GitHub into `/root/valheim-server` and checks out the merged commit. Local edits there are stashed, not lost.
-2. Applies what is safe to apply unattended, only when its files changed: the backup job and the map's Caddyfile (Caddy reloads; the game server keeps running).
+2. Applies what is safe to apply unattended, only when its files changed: the backup job, the game server's umask drop-in (from its next restart) and the map's Caddyfile (Caddy reloads; the game server keeps running).
 3. Lists any other changed install script, to run by hand. It never stops the game server, installs packages or asks questions.
 
 The Action log is public, so it shows only a short summary. Details: `journalctl -t valheim-deploy`. To run a deploy by hand on the VPS: `valheim-deploy`.
@@ -123,6 +123,7 @@ The Action log is public, so it shows only a short summary. Details: `journalctl
 | World | `/home/valheim/data/worlds_local/Lunastan` |
 | Service | `/etc/systemd/system/valheim.service` |
 | BepInEx switch | `/etc/systemd/system/valheim.service.d/bepinex.conf` |
+| Private files (umask 077) | `/etc/systemd/system/valheim.service.d/umask.conf` |
 | Mods | `/home/valheim/server/BepInEx/plugins/` |
 | Mod settings | `/home/valheim/server/BepInEx/config/` |
 | Backups | `/var/backups/valheim` (14 days) |

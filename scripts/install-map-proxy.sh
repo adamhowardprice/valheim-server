@@ -40,7 +40,7 @@ printf 'MAP_HOST=%q\nREDIRECT_FROM=%q\n' "$MAP_HOST" "$REDIRECT_FROM" > "$MAP_PR
 # The map sits behind a login. The first run asks for the admin login.
 if ! grep -q '^admin ' "$MAP_LOGINS" 2>/dev/null; then
     read -r -p "Email for your admin login to the map: " admin_email
-    MAP_PROXY_CONF=/nonexistent bash "$REPO_DIR/scripts/map-login.sh" add-admin "$admin_email"
+    MAP_LOGIN_NO_APPLY=1 bash "$REPO_DIR/scripts/map-login.sh" add-admin "$admin_email"
 fi
 
 render_caddyfile

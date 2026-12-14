@@ -8,6 +8,7 @@
 #
 # Applied automatically, only when their files changed:
 #   - the backup job (files/valheim-backup.sh, files/valheim-backup.cron)
+#   - the game server's umask drop-in (files/valheim-umask.conf), without a restart
 #   - the map's Caddyfile, once install-map-proxy.sh has been run
 #   - this deploy script itself
 # Never automatic: anything that stops the game server, installs packages or
@@ -80,6 +81,14 @@ if changed_any 'files/Caddyfile\.template|scripts/lib\.sh'; then
     else
         say "Caddyfile template changed. Run by hand: bash scripts/install-map-proxy.sh <hostname>"
     fi
+fi
+
+if changed_any 'files/valheim-umask\.conf'; then
+    install -D -m 644 "$REPO/files/valheim-umask.conf" /etc/systemd/system/valheim.service.d/umask.conf
+    systemctl daemon-reload
+    # Takes effect at the next server restart; until then, fix the current file.
+    [ -f "$VALHEIMONE_CFG" ] && chmod 600 "$VALHEIMONE_CFG"
+    say "Game server umask updated (applies from its next restart)."
 fi
 
 if changed_any 'scripts/deploy\.sh'; then

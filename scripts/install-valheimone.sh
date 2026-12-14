@@ -80,8 +80,11 @@ done
 settings_applied=1
 
 # The config holds the map tokens, so only the game server's user can read it.
+# The plugin rewrites it on every start, so the service's umask keeps it private.
 chown "$VH_USER:$VH_USER" "$VALHEIMONE_CFG"
 chmod 600 "$VALHEIMONE_CFG"
+install -D -m 644 "$REPO_DIR/files/valheim-umask.conf" /etc/systemd/system/valheim.service.d/umask.conf
+systemctl daemon-reload
 rm -f "$PLUGINS_DIR/ValheimOne.dll.disabled"
 systemctl start valheim
 
